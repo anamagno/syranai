@@ -26,7 +26,7 @@ export default async function TailoredImplantPage() {
   // Doctors can't read other profiles, so only these two fields are read on the server.
   const { data: staff } = await createAdminClient().from("profiles")
     .select("name, email, department")
-    .eq("role", "employee").eq("status", "approved")
+    .in("role", ["employee", "supervisor"]).eq("status", "approved")
     .in("department", [IT_DEPARTMENT, SALES_DEPARTMENT])
     .order("name");
   const contacts: TimpContact[] = (staff ?? []).map((s) => ({

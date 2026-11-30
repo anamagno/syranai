@@ -4,7 +4,7 @@ import type { Profile } from "@/lib/auth/roles";
 export const TIMP_BUCKET = "timp";
 
 /** Department that publishes new versions (together with supervisors). */
-export const IT_DEPARTMENT = "IT";
+export const IT_DEPARTMENT = "IT (Information Technology)";
 /** Department listed as the commercial contact. */
 export const SALES_DEPARTMENT = "Sales and Client Support";
 
