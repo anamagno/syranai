@@ -32,7 +32,9 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   const admin = createAdminClient();
 
   const { data: invite } = await admin
-    .from("invites").select("*").ilike("email", user.email).maybeSingle();
+    .from("invites").select("*").ilike("email", user.email)
+    // only invitations that were actually sent: a "pending" one still needs an admin's approval
+    .eq("status", "sent").maybeSingle();
 
   const role: Role = invite?.role ?? input.role;
   if (!invite && role === "supervisor") return { error: "Supervisors must be invited" };
