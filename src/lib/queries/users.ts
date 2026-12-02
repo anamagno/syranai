@@ -26,7 +26,8 @@ export async function loadUsersPage(me: Profile, role: UsersPageRole) {
   const admin = createAdminClient();
 
   // People of this role (approved). Distributors only see their own doctors.
-  let peopleQuery = admin.from("profiles").select(PERSON).eq("role", role).order("name");
+  // Blocked accounts (is_active = false) are hidden from the lists
+  let peopleQuery = admin.from("profiles").select(PERSON).eq("role", role).eq("is_active", true).order("name");
   if (role !== "supervisor") peopleQuery = peopleQuery.eq("status", "approved");
   if (role === "doctor" && me.role === "distributor") peopleQuery = peopleQuery.eq("distributor_id", me.id);
   const people = await peopleQuery;
@@ -35,7 +36,7 @@ export async function loadUsersPage(me: Profile, role: UsersPageRole) {
   // Self sign-ups waiting for approval
   let pendingSignups: Person[] = [];
   if (role !== "supervisor" && canApproveSignups(me, role)) {
-    const r = await admin.from("profiles").select(PERSON).eq("role", role).eq("status", "pending").order("created_at");
+    const r = await admin.from("profiles").select(PERSON).eq("role", role).eq("status", "pending").eq("is_active", true).order("created_at");
     if (r.error) throw r.error;
     pendingSignups = r.data;
   }
@@ -86,7 +87,7 @@ export async function loadPreRegistered(role: "doctor" | "distributor"): Promise
 /** Distributors (id + name), for the doctors page and the distributor cards. */
 export async function loadDistributors() {
   const r = await createAdminClient().from("profiles").select("id, name, email, company_name")
-    .eq("role", "distributor").order("name");
+    .eq("role", "distributor").eq("is_active", true).order("name");
   if (r.error) throw r.error;
   return r.data.map((d) => ({ id: d.id, name: d.name || d.email }));
 }

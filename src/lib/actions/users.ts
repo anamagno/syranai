@@ -5,7 +5,7 @@ import { authorize, run } from "./guard";
 import {
   canApproveInvites, canApproveSignups, canAssignDistributor, canViewUsersPage, sendsInvitesDirectly, type UsersPageRole,
 } from "@/lib/users";
-import type { TablesInsert } from "@/types/database";
+import type { TablesInsert, TablesUpdate } from "@/types/database";
 import type { Profile } from "@/lib/auth/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -244,5 +244,85 @@ export async function sendUserMessage(input: { toUserId: string; subject: string
     if (!input.subject?.trim() || !input.body?.trim()) throw new Error("Subject and message are required");
     // TODO: send notification "personal" (notifications table + email), as the old sendNotification did
     throw new Error("Messages are not connected yet.");
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* User profile page (old UserProfile.jsx)                             */
+/* ------------------------------------------------------------------ */
+
+const SALES_EDITABLE = ["doctor_code", "clinic_name", "request", "company_name", "country"] as const;
+const EDITABLE_BY_TARGET: Record<string, readonly string[]> = {
+  doctor: ["name", "phone", "doctor_code", "clinic_name", "request"],
+  distributor: ["name", "phone", "company_name", "country", "request"],
+  employee: ["name", "phone", "department"],
+  supervisor: ["name", "phone"],
+};
+
+export type ProfileForm = Partial<Record<
+  "name" | "phone" | "doctor_code" | "clinic_name" | "request" | "company_name" | "country" | "department", string
+>>;
+
+/**
+ * Supervisors edit anyone; Sales and Client Support edit doctors and distributors
+ * (not their name or phone). Only the fields of the target's role are saved.
+ */
+export async function updateUserProfile(targetId: string, form: ProfileForm) {
+  return run(async () => {
+    const { data: target, error: e0 } = await createAdminClient().from("profiles").select("id, role").eq("id", targetId).single();
+    if (e0) throw new Error("User not found");
+    const { profile, admin } = await authorize({
+      check: (p) => p.role === "supervisor" || (p.department === "Sales and Client Support" && (target.role === "doctor" || target.role === "distributor")),
+    });
+
+    const byTarget = EDITABLE_BY_TARGET[target.role] ?? [];
+    const allowed = profile.role === "supervisor" ? byTarget : byTarget.filter((k) => (SALES_EDITABLE as readonly string[]).includes(k));
+
+    const patch: Record<string, string | null> = {};
+    for (const key of allowed) {
+      if (!(key in form)) continue;
+      const v = (form[key as keyof ProfileForm] ?? "").trim();
+      patch[key] = v === "" ? null : v;
+    }
+    if ("name" in patch && !patch.name) throw new Error("Name is required");
+    if (patch.department) {
+      const { data: dept } = await admin.from("departments").select("name").eq("name", patch.department).eq("is_active", true).maybeSingle();
+      if (!dept) throw new Error("That department doesn't exist or is inactive");
+    }
+    if (!Object.keys(patch).length) throw new Error("Nothing to save");
+
+    const { error } = await admin.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", targetId);
+    if (error) throw error;
+    revalidatePath(`/users/${targetId}`);
+    revalidatePath(PAGE_PATH[target.role as UsersPageRole] ?? "/users/doctors");
+  });
+}
+
+/**
+ * "Delete Account" (supervisors only) = block:
+ * - a distributor's doctors are unlinked first (as before)
+ * - the login is deleted, so they can never sign in again
+ * - the profile stays (is_active = false, status = approved) so old orders, tasks and history keep their name
+ */
+export async function blockUserAccount(targetId: string) {
+  return run(async () => {
+    const { profile, admin } = await authorize({ roles: ["supervisor"] });
+    if (targetId === profile.id) throw new Error("You can't delete your own account here");
+    const { data: target, error: e0 } = await admin.from("profiles").select("id, role").eq("id", targetId).single();
+    if (e0) throw new Error("User not found");
+
+    if (target.role === "distributor") {
+      const { error } = await admin.from("profiles").update({ distributor_id: null }).eq("distributor_id", targetId);
+      if (error) throw new Error(`Couldn't unlink the distributor's doctors: ${error.message}`);
+    }
+
+    const { error: authErr } = await admin.auth.admin.deleteUser(targetId);
+    if (authErr && !/not found/i.test(authErr.message)) throw new Error(`Couldn't delete the login: ${authErr.message}`);
+
+    const { error } = await admin.from("profiles").update({ is_active: false, status: "approved" }).eq("id", targetId);
+    if (error) throw new Error(`The login was deleted, but the profile wasn't updated: ${error.message}`);
+
+    revalidatePath(PAGE_PATH[target.role as UsersPageRole] ?? "/users/doctors");
+    return { backTo: PAGE_PATH[target.role as UsersPageRole] ?? "/" };
   });
 }
