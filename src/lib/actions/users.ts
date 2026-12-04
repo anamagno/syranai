@@ -326,3 +326,20 @@ export async function blockUserAccount(targetId: string) {
     return { backTo: PAGE_PATH[target.role as UsersPageRole] ?? "/" };
   });
 }
+
+/** Cancels a deletion request ("Signout Requests" -> Restore): the account works again. Supervisors only. */
+export async function restoreUserAccount(targetId: string) {
+  return run(async () => {
+    const { admin } = await authorize({ roles: ["supervisor"] });
+    const { data: target, error: e0 } = await admin.from("profiles").select("id, role, status, is_active").eq("id", targetId).single();
+    if (e0) throw new Error("User not found");
+    if (target.is_active || target.status !== "pending") throw new Error("This user has no pending deletion request");
+
+    const { error } = await admin.from("profiles").update({ status: "approved", is_active: true })
+      .eq("id", targetId).eq("status", "pending").eq("is_active", false);
+    if (error) throw error;
+
+    // TODO: send notification to the user (deletion request cancelled)
+    revalidatePath(PAGE_PATH[target.role as UsersPageRole] ?? "/users/doctors");
+  });
+}

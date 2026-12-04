@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { listClientOrders, listFeaturedProducts, listMessageGroups, type ClientOrder } from "@/lib/queries/dashboard";
 import { progress } from "@/lib/orders/status";
 import type { Json } from "@/types/database";
+import { productFileUrl } from "@/lib/products";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/dashboard/FadeIn";
@@ -35,7 +36,7 @@ function docUrl(docs: Json | null | undefined, lang: string): string | null {
   if (!docs || typeof docs !== "object" || Array.isArray(docs)) return null;
   const d = docs as Record<string, unknown>;
   const url = d[lang] ?? d.en;
-  return typeof url === "string" && url ? url : null;
+  return typeof url === "string" && url ? productFileUrl(url) : null;
 }
 
 function restorationType(area: Json | null): string {

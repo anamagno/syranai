@@ -12,13 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { assignDistributor } from "@/lib/actions/users";
 import type { InviteRow, Person, PreRegistered } from "@/lib/queries/users";
 import {
-  InviteButton, MessageDialog, PendingApprovals, PendingInviteApprovals, PersonHeader, SearchBox, SentInvitations,
+  InviteButton, MessageDialog, PendingApprovals, PendingInviteApprovals, PersonHeader, SearchBox, SentInvitations, SignoutRequests,
 } from "./UsersShared";
 
 type Base = {
   meId: string;
   people: Person[];
   pendingSignups: Person[];
+  signoutRequests: Person[];
   sentInvites: InviteRow[];
   pendingInvites: InviteRow[];
   invitesDirectly: boolean;
@@ -72,6 +73,7 @@ export function SupervisorsView(p: Base) {
       <Header icon={<ShieldCheck className="w-8 h-8 text-primary" />} title="Supervisors" subtitle={`${list.length} supervisors with admin permissions`}>
         <InviteButton role="supervisor" label="Invite Supervisor" withExisting={false} invitesDirectly={p.invitesDirectly} />
       </Header>
+      <SignoutRequests people={p.signoutRequests} />
       <SentInvitations invites={p.sentInvites} />
       <SearchBox value={search} onChange={setSearch} placeholder="Search supervisors..." />
       <Grid items={list} empty="No supervisors found." render={(s) => (
@@ -101,6 +103,7 @@ export function EmployeesView(p: Base & { stats: TaskStats }) {
       </Header>
       <PendingInviteApprovals invites={p.pendingInvites} role="employee" />
       <PendingApprovals people={p.pendingSignups} />
+      <SignoutRequests people={p.signoutRequests} />
       <SentInvitations invites={p.sentInvites} />
       <SearchBox value={search} onChange={setSearch} placeholder="Search employees..." />
       <Grid items={list} empty="No employees found." render={(emp) => {
@@ -148,6 +151,7 @@ export function DistributorsView(p: Base & { doctorsByDistributor: Record<string
       </Header>
       <PendingInviteApprovals invites={p.pendingInvites} role="distributor" />
       <PendingApprovals people={p.pendingSignups} />
+      <SignoutRequests people={p.signoutRequests} />
       <SentInvitations invites={p.sentInvites} />
       <SearchBox value={search} onChange={setSearch} placeholder="Search distributors..." />
       <Grid items={list} empty="No distributors found." render={(d) => {
@@ -197,6 +201,7 @@ export function DoctorsView(p: Base & {
       </Header>
       <PendingInviteApprovals invites={p.pendingInvites} role="doctor" />
       <PendingApprovals people={p.pendingSignups} />
+      <SignoutRequests people={p.signoutRequests} />
       <SentInvitations invites={p.sentInvites} />
       <SearchBox value={search} onChange={setSearch} placeholder="Search doctors..." />
       <Grid items={list} empty="No doctors found." render={(doc) => (

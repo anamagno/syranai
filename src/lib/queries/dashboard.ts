@@ -1,6 +1,7 @@
 import type { DB } from "./client-type";
 import { fetchAll } from "./fetch-all";
 import type { Profile } from "@/lib/auth/roles";
+import { productFileUrl } from "@/lib/products";
 
 /* ------------------------------------------------------------------ */
 /* Work plan (supervisor + employee)                                   */
@@ -265,6 +266,7 @@ export async function listFeaturedProducts(db: DB) {
     : query.eq("accessibility", "external").order("name");
   const { data, error } = await query.limit(4);
   if (error) throw error;
-  return data;
+  // image_url is a Base44 link or a path in the "products" bucket
+  return data.map((p) => ({ ...p, image_url: productFileUrl(p.image_url) }));
 }
 export type FeaturedProduct = Awaited<ReturnType<typeof listFeaturedProducts>>[number];

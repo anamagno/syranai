@@ -41,6 +41,14 @@ export async function loadUsersPage(me: Profile, role: UsersPageRole) {
     pendingSignups = r.data;
   }
 
+  // Account deletion requests (status pending + is_active false). Only supervisors decide on them.
+  let signoutRequests: Person[] = [];
+  if (me.role === "supervisor") {
+    const r = await admin.from("profiles").select(PERSON).eq("role", role).eq("status", "pending").eq("is_active", false).order("name");
+    if (r.error) throw r.error;
+    signoutRequests = r.data;
+  }
+
   // Invitations: sent (not signed up yet) + waiting for an admin's approval
   let invQuery = admin.from("invites")
     .select("id, email, role, status, is_old_user, invited_by_id, distributor_id")
@@ -69,6 +77,7 @@ export async function loadUsersPage(me: Profile, role: UsersPageRole) {
   return {
     people: people.data as Person[],
     pendingSignups,
+    signoutRequests,
     sentInvites,
     pendingInvites,
     invitesDirectly: sendsInvitesDirectly(me, role),

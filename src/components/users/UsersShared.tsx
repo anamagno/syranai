@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Check, ChevronDown, ChevronUp, Clock, ExternalLink, Loader2, Mail, MessageCircle, Plus, Search, UserPlus, Users, X,
+  Check, ChevronDown, ChevronUp, Clock, ExternalLink, Loader2, Mail, MessageCircle, Plus, RotateCcw, Search, Trash2, UserMinus, UserPlus, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -16,7 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  approveInvite, deleteSentInvite, denyInvite, inviteExistingUsers, inviteUser, sendUserMessage, setSignupStatus,
+  approveInvite, blockUserAccount, deleteSentInvite, denyInvite, inviteExistingUsers, inviteUser, restoreUserAccount, sendUserMessage,
+  setSignupStatus,
 } from "@/lib/actions/users";
 import type { InviteRow, Person, PreRegistered } from "@/lib/queries/users";
 
@@ -300,12 +301,84 @@ function InviteExistingDialog({ role, open, onOpenChange, people }: {
 /* Pending lists                                                       */
 /* ------------------------------------------------------------------ */
 
+type Tone = "orange" | "blue" | "red";
+const TONES: Record<Tone, { box: string; icon: string; title: string; badge: string; row: string; avatar: string; meta: string }> = {
+  orange: {
+    box: "border-orange-200 bg-orange-50", icon: "text-orange-500", title: "text-orange-800",
+    badge: "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-100", row: "border-orange-100",
+    avatar: "bg-orange-100 text-orange-700", meta: "text-orange-600",
+  },
+  blue: {
+    box: "border-blue-200 bg-blue-50", icon: "text-blue-500", title: "text-blue-800",
+    badge: "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100", row: "border-blue-100",
+    avatar: "bg-blue-100 text-blue-700", meta: "text-blue-600",
+  },
+  red: {
+    box: "border-red-200 bg-red-50", icon: "text-red-500", title: "text-red-800",
+    badge: "bg-red-100 text-red-700 border-red-200 hover:bg-red-100", row: "border-red-100",
+    avatar: "bg-red-100 text-red-700", meta: "text-red-600",
+  },
+};
+
+/** One layout for every floating list on the Users pages: only the colours and the icon change. */
+function PendingSection({ tone, icon: Icon, title, count, defaultOpen, children }: {
+  tone: Tone; icon: React.ElementType; title: string; count: number; defaultOpen: boolean; children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultOpen);
+  const t = TONES[tone];
+  if (!count) return null;
+  return (
+    <div className={`rounded-lg border p-3 ${t.box}`}>
+      <button className="w-full flex items-center justify-between gap-2 text-left" onClick={() => setExpanded((v) => !v)}>
+        <div className="flex items-center gap-2">
+          <Icon className={`w-4 h-4 ${t.icon}`} />
+          <span className={`font-semibold text-sm ${t.title}`}>{title}</span>
+          <Badge className={`text-xs ${t.badge}`}>{count}</Badge>
+        </div>
+        {expanded ? <ChevronUp className={`w-4 h-4 ${t.icon}`} /> : <ChevronDown className={`w-4 h-4 ${t.icon}`} />}
+      </button>
+      {expanded && <div className="mt-3 space-y-2">{children}</div>}
+    </div>
+  );
+}
+
+function PendingRow({ tone, avatar, title, subtitle, meta, children }: {
+  tone: Tone; avatar: string; title: React.ReactNode; subtitle?: React.ReactNode; meta?: React.ReactNode; children: React.ReactNode;
+}) {
+  const t = TONES[tone];
+  return (
+    <div className={`flex items-center justify-between gap-3 bg-white rounded-lg px-3 py-2 border text-sm ${t.row}`}>
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${t.avatar}`}>{initial(avatar)}</div>
+        <div className="min-w-0">
+          <p className="font-medium text-foreground truncate">{title}</p>
+          {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
+          {meta && <p className={`text-xs capitalize mt-0.5 truncate ${t.meta}`}>{meta}</p>}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">{children}</div>
+    </div>
+  );
+}
+
+const DenyButton = ({ label = "Deny", icon: Icon = X, ...props }: React.ComponentProps<typeof Button> & { label?: string; icon?: React.ElementType }) => (
+  <Button size="sm" variant="outline" className="h-8 gap-1 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-600" {...props}>
+    <Icon className="w-3.5 h-3.5" /> {label}
+  </Button>
+);
+const ApproveButton = ({ label = "Approve", icon: Icon = Check, ...props }: React.ComponentProps<typeof Button> & { label?: string; icon?: React.ElementType }) => (
+  <Button size="sm" className="h-8 gap-1 bg-green-600 hover:bg-green-700 text-white" {...props}>
+    <Icon className="w-3.5 h-3.5" /> {label}
+  </Button>
+);
+
+const personMeta = (p: Person) =>
+  `${p.role}${p.department ? ` · ${p.department}` : ""}${p.clinic_name ? ` · ${p.clinic_name}` : ""}${p.company_name ? ` · ${p.company_name}` : ""}`;
+
 /** Self sign-ups waiting for approval (orange). */
 export function PendingApprovals({ people }: { people: Person[] }) {
-  const [expanded, setExpanded] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
-  if (!people.length) return null;
 
   const act = async (p: Person, status: "approved" | "denied") => {
     setBusy(p.id);
@@ -316,53 +389,21 @@ export function PendingApprovals({ people }: { people: Person[] }) {
   };
 
   return (
-    <Card className="border-orange-200 bg-orange-50/50">
-      <button className="w-full flex items-center justify-between p-4 text-left" onClick={() => setExpanded((e) => !e)}>
-        <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-orange-500" />
-          <span className="font-semibold text-sm text-orange-800">Pending Approvals</span>
-          <Badge className="bg-orange-100 text-orange-700 text-xs border-orange-200">{people.length}</Badge>
-        </div>
-        {expanded ? <ChevronUp className="w-4 h-4 text-orange-500" /> : <ChevronDown className="w-4 h-4 text-orange-500" />}
-      </button>
-      {expanded && (
-        <div className="px-4 pb-4 space-y-2">
-          {people.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-3 bg-white rounded-lg border border-orange-100 p-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-orange-700 font-bold text-sm shrink-0">
-                  {initial(p.name || p.email)}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-sm truncate">{p.name || "—"}</p>
-                  <p className="text-xs text-muted-foreground truncate">{p.email}</p>
-                  <p className="text-xs text-orange-600 capitalize mt-0.5">
-                    {p.role}{p.department ? ` · ${p.department}` : ""}{p.clinic_name ? ` · ${p.clinic_name}` : ""}{p.company_name ? ` · ${p.company_name}` : ""}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button size="sm" variant="outline" className="h-8 gap-1 hover:text-red-600" disabled={busy === p.id} onClick={() => act(p, "denied")}>
-                  <X className="w-3.5 h-3.5" /> Deny
-                </Button>
-                <Button size="sm" className="h-8 gap-1 bg-green-600 hover:bg-green-700 text-white" disabled={busy === p.id} onClick={() => act(p, "approved")}>
-                  <Check className="w-3.5 h-3.5" /> Approve
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+    <PendingSection tone="orange" icon={Clock} title="Pending Approvals" count={people.length} defaultOpen>
+      {people.map((p) => (
+        <PendingRow key={p.id} tone="orange" avatar={p.name || p.email} title={p.name || "—"} subtitle={p.email} meta={personMeta(p)}>
+          <DenyButton disabled={busy === p.id} onClick={() => act(p, "denied")} />
+          <ApproveButton disabled={busy === p.id} onClick={() => act(p, "approved")} />
+        </PendingRow>
+      ))}
+    </PendingSection>
   );
 }
 
 /** Invitations waiting for approval by supervisors / Sales (blue). */
 export function PendingInviteApprovals({ invites, role }: { invites: InviteRow[]; role: string }) {
-  const [expanded, setExpanded] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
-  if (!invites.length) return null;
 
   const act = async (inv: InviteRow, approve: boolean) => {
     setBusy(inv.id);
@@ -374,49 +415,22 @@ export function PendingInviteApprovals({ invites, role }: { invites: InviteRow[]
   const roleName = role.charAt(0).toUpperCase() + role.slice(1);
 
   return (
-    <Card className="border-blue-200 bg-blue-50/50">
-      <button className="w-full flex items-center justify-between p-4 text-left" onClick={() => setExpanded((e) => !e)}>
-        <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-blue-500" />
-          <span className="font-semibold text-blue-800">Pending {role} Invites</span>
-          <Badge className="bg-blue-100 text-blue-700 border-blue-200">{invites.length}</Badge>
-        </div>
-        {expanded ? <ChevronUp className="w-4 h-4 text-blue-500" /> : <ChevronDown className="w-4 h-4 text-blue-500" />}
-      </button>
-      {expanded && (
-        <div className="px-4 pb-4 space-y-2">
-          {invites.map((inv) => (
-            <div key={inv.id} className="flex items-center justify-between gap-3 bg-white rounded-lg border border-blue-100 p-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  <span className="capitalize">{inv.invitedByRole ?? "User"}</span>{" "}
-                  <span className="font-semibold">{inv.invitedByName ?? "—"}</span> wants to invite
-                </p>
-                <p className="text-xs text-muted-foreground">{roleName}: {inv.email}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" className="h-8 gap-1 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-600"
-                  disabled={busy === inv.id} onClick={() => act(inv, false)}>
-                  <X className="w-3.5 h-3.5" /> Deny
-                </Button>
-                <Button size="sm" className="h-8 gap-1" disabled={busy === inv.id} onClick={() => act(inv, true)}>
-                  <Check className="w-3.5 h-3.5" /> Approve
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+    <PendingSection tone="blue" icon={Clock} title={`Pending ${roleName} Invites`} count={invites.length} defaultOpen>
+      {invites.map((inv) => (
+        <PendingRow key={inv.id} tone="blue" avatar={inv.email} title={inv.email}
+          meta={<><span className="capitalize">{inv.invitedByRole ?? "User"}</span> {inv.invitedByName ?? "—"} wants to invite this {role}</>}>
+          <DenyButton disabled={busy === inv.id} onClick={() => act(inv, false)} />
+          <ApproveButton disabled={busy === inv.id} onClick={() => act(inv, true)} />
+        </PendingRow>
+      ))}
+    </PendingSection>
   );
 }
 
 /** Invitations sent, not signed up yet (blue, collapsed). */
 export function SentInvitations({ invites }: { invites: InviteRow[] }) {
-  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
-  if (!invites.length) return null;
 
   const remove = async (inv: InviteRow) => {
     if (!window.confirm(`Delete the invitation for ${inv.email}?`)) return;
@@ -427,37 +441,47 @@ export function SentInvitations({ invites }: { invites: InviteRow[] }) {
   };
 
   return (
-    <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-      <button className="w-full flex items-center justify-between gap-2 text-left" onClick={() => setExpanded((v) => !v)}>
-        <div className="flex items-center gap-2">
-          <Mail className="w-4 h-4 text-blue-500" />
-          <span className="font-semibold text-sm text-blue-800">Pending Invitations</span>
-          <Badge className="bg-blue-100 text-blue-700 text-xs border-blue-200 hover:bg-blue-100">{invites.length}</Badge>
-        </div>
-        {expanded ? <ChevronUp className="w-4 h-4 text-blue-500" /> : <ChevronDown className="w-4 h-4 text-blue-500" />}
-      </button>
-      {expanded && (
-        <div className="mt-3 space-y-2">
-          {invites.map((inv) => (
-            <div key={inv.id} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-blue-100 text-sm">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">{initial(inv.email)}</div>
-                <div className="min-w-0">
-                  <p className="text-foreground truncate">{inv.email}</p>
-                  <p className="text-xs text-blue-600 capitalize mt-0.5">
-                    {inv.isOldUser ? `Old ${inv.role}` : `New ${inv.role}`}
-                    {inv.invitedByName ? ` · Invited by: ${inv.invitedByName}` : ""}
-                    {inv.distributorName ? ` · Distributor: ${inv.distributorName}` : ""}
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => remove(inv)} disabled={busy === inv.id} className="ml-3 p-1 rounded-md shrink-0 hover:text-destructive" title="Delete invitation">
-                {busy === inv.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <PendingSection tone="blue" icon={Mail} title="Pending Invitations" count={invites.length} defaultOpen={false}>
+      {invites.map((inv) => (
+        <PendingRow key={inv.id} tone="blue" avatar={inv.email} title={inv.email}
+          meta={`${inv.isOldUser ? `Old ${inv.role}` : `New ${inv.role}`}${inv.invitedByName ? ` · Invited by: ${inv.invitedByName}` : ""}${inv.distributorName ? ` · Distributor: ${inv.distributorName}` : ""}`}>
+          <DenyButton label="Delete" disabled={busy === inv.id} onClick={() => remove(inv)}
+            icon={busy === inv.id ? (p: { className?: string }) => <Loader2 className={`${p.className} animate-spin`} /> : X} />
+        </PendingRow>
+      ))}
+    </PendingSection>
+  );
+}
+
+/** People who asked to delete their account (red). Supervisors only. */
+export function SignoutRequests({ people }: { people: Person[] }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const router = useRouter();
+
+  const remove = async (p: Person) => {
+    if (!window.confirm(`Delete the account of ${p.name || p.email}? Their login is removed and this can't be undone.`)) return;
+    setBusy(p.id);
+    const r = await blockUserAccount(p.id);
+    setBusy(null);
+    if (r.ok) { toast.success("Account deleted"); router.refresh(); } else toast.error(r.error);
+  };
+  const restore = async (p: Person) => {
+    setBusy(p.id);
+    const r = await restoreUserAccount(p.id);
+    setBusy(null);
+    if (r.ok) { toast.success(`${p.name || p.email} restored`); router.refresh(); } else toast.error(r.error);
+  };
+
+  return (
+    <PendingSection tone="red" icon={UserMinus} title="Signout Requests" count={people.length} defaultOpen>
+      {people.map((p) => (
+        <PendingRow key={p.id} tone="red" avatar={p.name || p.email} title={p.name || "—"} subtitle={p.email} meta={personMeta(p)}>
+          <Button size="sm" variant="outline" className="h-8 gap-1" disabled={busy === p.id} onClick={() => restore(p)}>
+            <RotateCcw className="w-3.5 h-3.5" /> Restore
+          </Button>
+          <DenyButton label="Delete account" icon={Trash2} disabled={busy === p.id} onClick={() => remove(p)} />
+        </PendingRow>
+      ))}
+    </PendingSection>
   );
 }
