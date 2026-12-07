@@ -1661,7 +1661,24 @@ export type Database = {
       record_product_history: { Args: { p_id: string; p_actor: string; p_before?: Json | null }; Returns: string[] };
       product_snapshot: { Args: { p_id: string }; Returns: Json };
       save_timeline_editor: { Args: { p_product_id: string; p_templates: Json; p_steps: Json; p_actor: string }; Returns: Json };
+      _strip_repetition: { Args: { p_title: string }; Returns: string };
+      start_order_task: { Args: { p_task: string }; Returns: undefined };
+      pause_order_task: { Args: { p_task: string; p_motive: string; p_actor: string }; Returns: undefined };
+      resume_order_task: { Args: { p_task: string }; Returns: undefined };
+      set_order_subtask: { Args: { p_subtask: string; p_checked: boolean; p_actor: string }; Returns: undefined };
+      set_order_subtask_input: { Args: { p_subtask: string; p_value: string; p_actor: string }; Returns: undefined };
+      release_order_task: { Args: { p_task: string; p_actor: string; p_from_machine?: boolean }; Returns: Json };
+      redo_order_tasks: { Args: { p_tasks: string[]; p_motive: string; p_actor: string }; Returns: string };
+      assign_order_task: { Args: { p_task: string; p_user: string }; Returns: undefined };
+      set_task_non_conforming: { Args: { p_task: string; p_motive: string }; Returns: undefined };
+      start_order_machine: { Args: { p_machine: string; p_batch: Json; p_duration: number; p_parameters: Json; p_trigger_lote: string; p_actor: string }; Returns: Json };
+      finish_order_machine: { Args: { p_task: string; p_actor: string }; Returns: Json };
+      create_order_tasks: { Args: { p_order: string }; Returns: number };
+      cancel_order: { Args: { p_order: string; p_actor: string }; Returns: undefined };
+      delete_order: { Args: { p_order: string }; Returns: undefined };
+      associate_orders: { Args: { p_order: string; p_other_lote: string }; Returns: string };
       backfill_product_history: { Args: { p_id: string; p_actor: string }; Returns: undefined };
+      create_orders_batch: { Args: { p_common: Json; p_orders: Json; p_file: Json | null; p_actor: string }; Returns: Json };
     };
     Enums: {
       user_role: "supervisor" | "employee" | "doctor" | "distributor";
