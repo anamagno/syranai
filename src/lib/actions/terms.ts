@@ -71,7 +71,7 @@ export async function publishTerms(formData: FormData) {
       // 2. Save all new versions in one step (all or nothing)
       if (rows.length) {
         const { error } = await admin.from("legal_documents").insert(rows);
-        if (error) throw error;
+        if (error) throw new Error(error.message);
       }
     } catch (e) {
       if (uploaded.length) await storage.remove(uploaded); // don't leave orphan files

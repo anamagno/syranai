@@ -23,7 +23,7 @@ async function loadOrder(orderId: string) {
   const { data: visible } = await db.from("orders").select("id").eq("id", orderId).maybeSingle();
   if (!visible) throw new ForbiddenError("Order not found");
   const { data: order, error } = await ctx.admin.from("orders").select("*").eq("id", orderId).single();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return { ...ctx, order };
 }
 
@@ -31,7 +31,7 @@ const refresh = (orderId: string) => { revalidatePath(`/orders/${orderId}`); rev
 
 async function patchOrder(ctx: Awaited<ReturnType<typeof loadOrder>>, patch: TablesUpdate<"orders">) {
   const { error } = await ctx.admin.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", ctx.order.id);
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   refresh(ctx.order.id);
 }
 
@@ -78,7 +78,7 @@ export async function addOrderRequest(orderId: string, description: string) {
     const text = (description ?? "").trim().slice(0, 500);
     if (!text) throw new Error("Type the request");
     const { error } = await ctx.admin.from("order_requests").insert({ order_id: orderId, description: text, created_by_id: ctx.profile.id });
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     refresh(orderId);
   });
 }
@@ -90,7 +90,7 @@ export async function deleteOrderRequest(orderId: string, requestId: string) {
     if (!r) throw new Error("Request not found");
     if (r.created_by_id !== ctx.profile.id) throw new ForbiddenError("Only who added the request can remove it");
     const { error } = await ctx.admin.from("order_requests").delete().eq("id", requestId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     refresh(orderId);
   });
 }

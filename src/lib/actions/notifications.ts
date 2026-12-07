@@ -15,7 +15,7 @@ export async function markNotificationsRead(ids: string[]) {
     const { error } = await admin
       .from("notifications").update({ is_read: true })
       .in("id", ids).eq("to_user_id", profile.id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   });
 }
 
@@ -26,6 +26,6 @@ export async function completeNotification(id: string) {
     const { error } = await admin
       .from("notifications").update({ is_read: true, is_deleted: true })
       .eq("id", id).eq("to_user_id", profile.id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   });
 }

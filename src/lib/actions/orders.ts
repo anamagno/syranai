@@ -30,7 +30,7 @@ export async function updateOrder(orderId: string, patch: OrderPatch) {
     } else {
       const { data: order, error } = await admin
         .from("orders").select("doctor_id, distributor_id").eq("id", orderId).single();
-      if (error) throw error;
+      if (error) throw new Error(error.message);
       const owns = order.doctor_id === profile.id || order.distributor_id === profile.id;
       if (!owns) throw new Error("This is not your order");
       safe = pick(patch, CLIENT_EDITABLE);
@@ -38,7 +38,7 @@ export async function updateOrder(orderId: string, patch: OrderPatch) {
     if (Object.keys(safe).length === 0) throw new Error("Nothing you are allowed to change");
 
     const { error } = await admin.from("orders").update(safe).eq("id", orderId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/orders");
     revalidatePath(`/orders/${orderId}`);
   });
@@ -52,7 +52,7 @@ export async function cancelOrder(orderId: string) {
       .from("orders")
       .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by_id: profile.id })
       .eq("id", orderId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/orders");
     revalidatePath(`/orders/${orderId}`);
   });

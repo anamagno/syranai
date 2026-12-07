@@ -4,7 +4,7 @@ export async function listProducts(db: DB, { activeOnly = false } = {}) {
   let q = db.from("products").select("*").order("name");
   if (activeOnly) q = q.eq("is_active", true);
   const { data, error } = await q;
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return data;
 }
 
@@ -15,6 +15,6 @@ export async function getProductWorkflow(db: DB, productId: string) {
     .select(`*, template:task_templates ( *, subtasks:subtask_templates ( * ) )`)
     .eq("product_id", productId)
     .order("sequence_order");
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return data;
 }

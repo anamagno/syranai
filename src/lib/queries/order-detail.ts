@@ -31,7 +31,7 @@ export async function loadOrderDetail(me: Profile, orderId: string): Promise<Ord
       product:products ( id, name, production_label_fields, sterilization_label_template_url, udi_di, lote_indicator ),
       receipt:order_receipts ( total )
     `).eq("id", orderId).single();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
 
   const peopleIds = [o.doctor_id, o.distributor_id, o.ordered_by_id, o.cancelled_by_id].filter((x): x is string => !!x);
 

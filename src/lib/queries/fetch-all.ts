@@ -12,7 +12,7 @@ export async function fetchAll<T>(
   const out: T[] = [];
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await page(from, from + pageSize - 1);
-    if (error) throw error;
+    if (error) throw new Error((error as { message?: string }).message ?? String(error));
     out.push(...(data ?? []));
     if (!data || data.length < pageSize) return out;
   }

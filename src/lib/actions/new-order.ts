@@ -79,7 +79,7 @@ export async function saveDoctorBilling(doctorId: string | null, billing: { name
     const { error } = await admin.from("profiles").update({
       billing_name: billing.name.trim() || null, billing_vat: billing.vat.trim() || null, billing_address: billing.address.trim() || null,
     }).eq("id", target);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   });
 }
 
@@ -96,7 +96,7 @@ export async function createOrders(form: NewOrderForm) {
     const { data: products, error } = await admin.from("products")
       .select("id, name, accessibility, restoration_area, lote_indicator, is_active")
       .in("id", [...new Set(form.products.map((p) => p.product_id))]);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     const byId = new Map(products.map((p) => [p.id, p]));
     for (const pf of form.products) {
       const p = byId.get(pf.product_id);

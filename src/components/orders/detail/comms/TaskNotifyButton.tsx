@@ -6,7 +6,7 @@ import { Bell, Loader2 } from "lucide-react";
 import { notifyTask } from "@/lib/actions/order-comms";
 
 /** Bell on a task (Base44 TaskNotifyButton): reminds the assigned person, or the whole department. */
-export function TaskNotifyButton({ taskId, assigned }: { taskId: string; assigned: boolean }) {
+export function TaskNotifyButton({ taskId, assigned, label }: { taskId: string; assigned: boolean; label?: string }) {
   const [loading, setLoading] = useState(false);
   return (
     <button type="button" disabled={loading}
@@ -22,6 +22,7 @@ export function TaskNotifyButton({ taskId, assigned }: { taskId: string; assigne
         else toast.info(r.data.message);
       }}>
       {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bell className="w-4 h-4" />}
+      {label && <span className="text-xs">{label}</span>}
     </button>
   );
 }

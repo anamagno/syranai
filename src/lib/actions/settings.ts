@@ -36,10 +36,10 @@ export async function addDepartment(name: string) {
     if (same) {
       // it was deactivated: bring it back instead of creating a duplicate
       const { error } = await admin.from("departments").update({ is_active: true }).eq("id", same.id);
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     } else {
       const { error } = await admin.from("departments").insert({ name: v });
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     }
     done();
   });
@@ -49,7 +49,7 @@ export async function setDepartmentActive(id: string, active: boolean) {
   return run(async () => {
     const { admin } = await requireAdmin();
     const { error } = await admin.from("departments").update({ is_active: active }).eq("id", id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     done();
   });
 }
@@ -82,10 +82,10 @@ export async function addStation(name: string, phase: string | null) {
     if (same?.is_active) throw new Error(`"${same.name}" already exists`);
     if (same) {
       const { error } = await admin.from("stations").update({ is_active: true, phase: p }).eq("id", same.id);
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     } else {
       const { error } = await admin.from("stations").insert({ name: v, phase: p, created_by_id: profile.id });
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     }
     done();
   });
@@ -95,7 +95,7 @@ export async function setStationActive(id: string, active: boolean) {
   return run(async () => {
     const { admin } = await requireAdmin();
     const { error } = await admin.from("stations").update({ is_active: active }).eq("id", id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     done();
   });
 }
@@ -104,7 +104,7 @@ export async function setStationPhase(id: string, phase: string | null) {
   return run(async () => {
     const { admin } = await requireAdmin();
     const { error } = await admin.from("stations").update({ phase: cleanPhase(phase) }).eq("id", id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     done();
   });
 }
@@ -129,14 +129,14 @@ async function saveSettings(patch: SettingsPatch) {
   const { error } = row
     ? await admin.from("app_settings").update(patch).eq("id", row.id)
     : await admin.from("app_settings").insert(patch);
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   done();
 }
 
 async function currentOccurrences() {
   const { admin } = await requireAdmin();
   const { data, error } = await admin.from("app_settings").select("occurrences").limit(1).maybeSingle();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return data?.occurrences ?? [];
 }
 

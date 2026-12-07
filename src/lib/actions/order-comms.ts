@@ -24,7 +24,7 @@ async function access(orderId: string, taskId: string | null) {
   if (!visible) throw new ForbiddenError("Order not found");
   const { data: order, error } = await ctx.admin.from("orders")
     .select("id, lote, accessibility, doctor_id, distributor_id").eq("id", orderId).single();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   let task: { id: string; title_pt: string | null; title_en: string | null; department: string | null; employee_id: string | null; phase: string | null; status: string; order_id: string } | null = null;
   if (taskId) {
     const { data: t } = await ctx.admin.from("order_tasks")
@@ -59,7 +59,7 @@ export async function addOrderFile(orderId: string, taskId: string | null, path:
       order_id: orderId, task_id: taskId, type: taskId ? "task" : "geral", url: path, original_name: name.slice(0, 250),
       uploaded_by_id: profile.id, is_visible_to_doctor: profile.role === "doctor",
     });
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     // TODO: notification (Base44: a .glb file tells the BoneEasy app the design is ready)
     // if (isGlbFile(file.name)) notifyDesignReady({ orderId, uploader: currentUser });
     refresh(orderId);
@@ -82,7 +82,7 @@ export async function renameOrderFile(fileId: string, name: string) {
     const { admin, profile, f } = await fileCtx(fileId);
     if (f.type === "order" || !(isSupervisor(profile) || f.uploaded_by_id === profile.id)) throw new ForbiddenError("Not allowed");
     const { error } = await admin.from("files").update({ display_name: name.trim() || null }).eq("id", fileId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     refresh(f.order_id);
   });
 }
@@ -92,7 +92,7 @@ export async function deleteOrderFile(fileId: string) {
     const { admin, profile, f } = await fileCtx(fileId);
     if (f.type === "order" || !(isSupervisor(profile) || f.uploaded_by_id === profile.id)) throw new ForbiddenError("Not allowed");
     const { error } = await admin.from("files").delete().eq("id", fileId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     if (isStoragePath(f.url)) await admin.storage.from(ORDER_FILES_BUCKET).remove([f.url]);
     refresh(f.order_id);
   });
@@ -105,7 +105,7 @@ export async function toggleFileDoctorVisibility(fileId: string) {
     const { data: o } = await admin.from("orders").select("accessibility").eq("id", f.order_id).single();
     if (profile.role === "doctor" || o?.accessibility !== "external" || f.uploaded_by_id !== profile.id) throw new ForbiddenError("Not allowed");
     const { error } = await admin.from("files").update({ is_visible_to_doctor: !f.is_visible_to_doctor }).eq("id", fileId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     refresh(f.order_id);
   });
 }
@@ -160,7 +160,7 @@ export async function sendMessage(input: NewMessage) {
       ...pins.flatMap((tid) => recipients.map((to) => ({ ...base, type: "task", task_id: tid, is_pinned: true, to_user_id: to }))),
     ];
     const { error } = await admin.from("messages").insert(rows as never);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
 
     // TODO: emails (Base44 sendEmails)
     // if (selectedUsers.length > 0 || form.tagged_department) {
@@ -193,7 +193,7 @@ export async function replyToMessage(messageId: string, body: string) {
       to_user_id: parent.from_user_id, reply_to_message_id: parent.id,
       subject: `Re: ${(parent.subject ?? "").replace(/^Re:\s*/i, "")}`, body: text,
     });
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     // TODO: email to the author of the message
     // await sendEmails({ currentUser, recipients: users.filter(u => u.id === parentMsg.from_user_id), subject: replySubject, body: replyForm.body, orderId, orderReference });
     refresh(parent.order_id);
@@ -217,7 +217,7 @@ export async function deleteMessage(messageId: string) {
     q = m.subject !== null ? q.eq("subject", m.subject) : q.is("subject", null);
     q = m.reply_to_message_id ? q.eq("reply_to_message_id", m.reply_to_message_id) : q.is("reply_to_message_id", null);
     const { error } = await q;
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     refresh(m.order_id);
   });
 }

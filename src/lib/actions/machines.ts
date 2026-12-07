@@ -111,7 +111,7 @@ export async function deactivateMachine(id: string) {
     const { admin } = await guard();
     const { error } = await admin.from("machines")
       .update({ is_active: false, updated_at: new Date().toISOString() }).eq("id", id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/machines");
   });
 }

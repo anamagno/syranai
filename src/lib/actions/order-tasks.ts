@@ -216,3 +216,47 @@ export async function finishMachine(taskId: string) {
     return result;
   });
 }
+
+// ---------------------------------------------------------------- Work Plan (Task Board / Task Tracking)
+
+/** "Start" on the Task Board: the employee takes a released task of their department (or assigned to them). */
+export async function acceptTask(taskId: string) {
+  return run(async () => {
+    const ctx = await loadTask(taskId);
+    const me = ctx.profile;
+    if (!isStaff(me)) throw new ForbiddenError("Not allowed");
+    const t = ctx.task;
+    if (!(me.role === "supervisor" || t.employee_id === me.id || (!t.employee_id && !!t.department && t.department === me.department))) {
+      throw new ForbiddenError("This task is not for your department");
+    }
+    await rpc(ctx, "accept_order_task", { p_task: taskId, p_actor: me.id });
+    refresh(ctx.order.id);
+    revalidatePath("/work-plan");
+  });
+}
+
+const PRIORITIES = ["low", "medium", "high", "urgent", "critical"] as const;
+
+/** Priority dot on Task Tracking: supervisors, Sales and Client Support, Logistics, or the task's department. */
+export async function setTaskPriority(taskId: string, priority: (typeof PRIORITIES)[number]) {
+  return run(async () => {
+    if (!PRIORITIES.includes(priority)) throw new Error("Invalid priority");
+    const ctx = await loadTask(taskId);
+    const me = ctx.profile;
+    const ok = me.role === "supervisor" || ["Sales and Client Support", "Logistics"].includes(me.department ?? "")
+      || (isStaff(me) && !!ctx.task.department && ctx.task.department === me.department);
+    if (!ok) throw new ForbiddenError("Not allowed");
+    await rpc(ctx, "set_order_task_priority", { p_task: taskId, p_priority: priority });
+    // TODO: notification (doctor tasks only)
+    // if (task.department === "doctor") {
+    //   const recipient = (order?.distributor_id && distributors.find((u) => u.id === order.distributor_id)) || (order?.doctor_id && doctors.find((u) => u.id === order.doctor_id));
+    //   if (recipient) {
+    //     const lang = (recipient.preferred_language === "pt" || recipient.system_language === "pt") ? "pt" : "en";
+    //     await sendTaskNotification({ event: "priorityUpdated", task, currentUser, recipients: [recipient], lang });
+    //     toast.success("Message sent to doctor/distributor.")
+    //   } else toast.error("Message failed. No doctor/distributor found.")
+    // }
+    refresh(ctx.order.id);
+    revalidatePath("/work-plan");
+  });
+}

@@ -37,7 +37,7 @@ const ORDER_DETAIL_SELECT = `
 
 export async function getOrder(db: DB, id: string) {
   const { data, error } = await db.from("orders").select(ORDER_DETAIL_SELECT).eq("id", id).maybeSingle();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return data;
 }
 export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrder>>>;

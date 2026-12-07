@@ -13,7 +13,7 @@ export async function updateMyProfile(patch: TablesUpdate<"profiles">) {
     const { profile, admin } = await authorize();
     const safe = pick(patch, SELF_EDITABLE);
     const { error } = await admin.from("profiles").update(safe).eq("id", profile.id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/", "layout");
   });
 }
@@ -24,7 +24,7 @@ export async function updateUserProfile(userId: string, patch: TablesUpdate<"pro
     const { admin } = await authorize({ roles: ["supervisor"] });
     const { id: _ignored, ...rest } = patch;
     const { error } = await admin.from("profiles").update(rest).eq("id", userId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/users", "layout");
   });
 }

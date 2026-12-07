@@ -34,7 +34,7 @@ function checkRole(role: string): UsersPageRole {
 async function findAuthUser(admin: Admin, email: string) {
   for (let page = 1; page < 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     const hit = data.users.find((u) => u.email?.toLowerCase() === email);
     if (hit) return hit;
     if (data.users.length < 1000) return null;
@@ -125,7 +125,7 @@ export async function inviteExistingUsers(input: { role: string; ids: string[] }
     if (!ids.length) throw new Error("Select at least one person");
 
     const { data: people, error } = await admin.from("preregistered_users").select("*").in("id", ids).eq("role", role);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
 
     let sent = 0, pending = 0, skipped = 0;
     const failed: string[] = [];
@@ -158,7 +158,7 @@ export async function approveInvite(inviteId: string) {
   return run(async () => {
     const { admin } = await authorize({ check: canApproveInvites });
     const { data: inv, error } = await admin.from("invites").select("id, email, role, status").eq("id", inviteId).single();
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     if (inv.status !== "pending") throw new Error("This invitation is no longer waiting for approval");
     await sendInviteEmail(admin, inv.email.toLowerCase());
     const { error: e2 } = await admin.from("invites").update({ status: "sent" }).eq("id", inviteId);
@@ -171,7 +171,7 @@ export async function denyInvite(inviteId: string) {
   return run(async () => {
     const { admin } = await authorize({ check: canApproveInvites });
     const { data: inv, error } = await admin.from("invites").delete().eq("id", inviteId).eq("status", "pending").select("role").maybeSingle();
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath(PAGE_PATH[(inv?.role as UsersPageRole) ?? "doctor"]);
   });
 }
@@ -193,7 +193,7 @@ export async function deleteSentInvite(inviteId: string) {
 
     const email = inv0.email.toLowerCase();
     const { error } = await admin.from("invites").delete().eq("id", inviteId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
 
     const { data: hasProfile } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
     if (!hasProfile) {
@@ -213,7 +213,7 @@ export async function setSignupStatus(userId: string, status: "approved" | "deni
     const { admin } = await authorize({ check: (p) => canApproveSignups(p, role) });
     if (user.status !== "pending") throw new Error("This user is no longer waiting for approval");
     const { error } = await admin.from("profiles").update({ status }).eq("id", userId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath(PAGE_PATH[role]);
   });
 }
@@ -231,7 +231,7 @@ export async function assignDistributor(doctorId: string, distributorId: string 
       if (dist.role !== "distributor") throw new Error("This user is not a distributor");
     }
     const { error } = await admin.from("profiles").update({ distributor_id: distributorId }).eq("id", doctorId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/users/doctors");
     revalidatePath("/users/distributors");
   });
@@ -292,7 +292,7 @@ export async function updateUserProfile(targetId: string, form: ProfileForm) {
     if (!Object.keys(patch).length) throw new Error("Nothing to save");
 
     const { error } = await admin.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", targetId);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath(`/users/${targetId}`);
     revalidatePath(PAGE_PATH[target.role as UsersPageRole] ?? "/users/doctors");
   });
@@ -337,7 +337,7 @@ export async function restoreUserAccount(targetId: string) {
 
     const { error } = await admin.from("profiles").update({ status: "approved", is_active: true })
       .eq("id", targetId).eq("status", "pending").eq("is_active", false);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
 
     // TODO: send notification to the user (deletion request cancelled)
     revalidatePath(PAGE_PATH[target.role as UsersPageRole] ?? "/users/doctors");

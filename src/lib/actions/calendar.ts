@@ -40,7 +40,7 @@ export async function addCalendarEvents(input: { type: string; dates: string[] }
       .map((date) => ({ date, type: type as TablesInsert<"calendar_events">["type"], user_id: userId, created_by_id: profile.id }));
     if (rows.length) {
       const { error } = await admin.from("calendar_events").insert(rows);
-      if (error) throw error;
+      if (error) throw new Error(error.message);
     }
     revalidatePath("/calendar");
     return { added: rows.length, skipped: dates.length - rows.length };

@@ -95,7 +95,7 @@ export async function listMessageGroups(db: DB, scope: Scope, limit = 500) {
   }
 
   const { data, error } = await query.order("sent_at", { ascending: false }).limit(limit);
-  if (error) throw error;
+  if (error) throw new Error(error.message);
 
   const groups = new Map<string, MessageGroup>();
   let unread = 0, unreadToMe = 0;
@@ -265,7 +265,7 @@ export async function listFeaturedProducts(db: DB) {
     ? query.in("name", FEATURED_PRODUCT_NAMES)
     : query.eq("accessibility", "external").order("name");
   const { data, error } = await query.limit(4);
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   // image_url is a Base44 link or a path in the "products" bucket
   return data.map((p) => ({ ...p, image_url: productFileUrl(p.image_url) }));
 }

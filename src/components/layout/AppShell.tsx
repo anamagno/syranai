@@ -18,6 +18,8 @@ import type { NavIcon, NavItem } from "@/lib/auth/navigation";
 import type { Role } from "@/lib/auth/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SupportTickets, type SupportInfo } from "./SupportTickets";
+import { AppDownloadQR } from "./AppDownloadQR";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, clock: Clock, bag: ShoppingBag, package: Package, factory: Factory, users: Users,
@@ -38,10 +40,11 @@ export type ShellUser = {
  * The sidebar is always exactly the screen height: on desktop it is sticky, only the menu scrolls,
  * so the account footer stays at the bottom however long the page is.
  */
-export function AppShell({ nav, user, version, children }: {
+export function AppShell({ nav, user, version, support, children }: {
   nav: NavItem[];
   user: ShellUser;
   version: string | null;
+  support: SupportInfo;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -80,6 +83,16 @@ export function AppShell({ nav, user, version, children }: {
         <nav className="flex-1 min-h-0 p-3 space-y-0.5 overflow-y-auto">
           {nav.map((item) => <NavEntry key={item.label} item={item} />)}
         </nav>
+
+        {/* BoneEasy app QR code */}
+        {(user?.role === "doctor" || user?.role === "distributor" || user?.role === "supervisor") &&
+        <div className="px-3 pb-2 flex-shrink-0">
+          <AppDownloadQR variant="compact" qrSize={88} className="w-full" />
+        </div>
+        }
+
+        {/* Support banner */}
+        <SupportTickets info={support} />
 
         <UserFooter user={user} version={version} />
       </aside>

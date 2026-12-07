@@ -1678,6 +1678,8 @@ export type Database = {
       delete_order: { Args: { p_order: string }; Returns: undefined };
       associate_orders: { Args: { p_order: string; p_other_lote: string }; Returns: string };
       backfill_product_history: { Args: { p_id: string; p_actor: string }; Returns: undefined };
+      accept_order_task: { Args: { p_task: string; p_actor: string }; Returns: undefined };
+      set_order_task_priority: { Args: { p_task: string; p_priority: Database["public"]["Enums"]["priority"] }; Returns: undefined };
       create_orders_batch: { Args: { p_common: Json; p_orders: Json; p_file: Json | null; p_actor: string }; Returns: Json };
     };
     Enums: {
@@ -1697,8 +1699,8 @@ export type Database = {
       system_language: "en" | "pt";
       user_status: string; // open: values not known yet
       invite_status: string; // open: values not known yet
-      ticket_type: string; // open: values not known yet
-      ticket_status: string; // open: values not known yet
+      ticket_type: "bug" | "suggestion" | "other";
+      ticket_status: "open" | "in_progress" | "resolved" | "closed";
       history_event: string; // open: values not known yet
       commercial_condition: string; // open: values not known yet
       language: string; // open: values not known yet

@@ -42,25 +42,28 @@ export async function saveMyAccount(form: AccountForm) {
     if ("department" in patch && patch.department) {
       const { data, error } = await admin.from("departments").select("name")
         .eq("name", patch.department).eq("is_active", true).maybeSingle();
-      if (error) throw error;
+      if (error) throw new Error(error.message);
       if (!data) throw new Error("That department doesn't exist or is inactive");
     }
 
     const { error } = await admin.from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", profile.id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
     revalidatePath("/", "layout"); // the sidebar shows the name too
   });
 }
 
-// Send request to delete account
+/**
+ * "Send request to delete account": the account is blocked until a supervisor decides.
+ * status = pending  -> the app sends the user to "pending approval" if they log in again
+ * is_active = false -> marks it as a deletion request
+ */
 export async function requestAccountDeletion() {
   const result = await run(async () => {
     const { profile, admin } = await authorize();
-    // the user's account gets active=false and a pending status, until a supervisor or client support employee confirms the deletion
     const { error } = await admin.from("profiles")
       .update({ status: "pending", is_active: false })
       .eq("id", profile.id);
-    if (error) throw error;
+    if (error) throw new Error(error.message);
 
     // TODO: send notification to the supervisors (account deletion request from profile.id)
   });
